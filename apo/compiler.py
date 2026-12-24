@@ -117,6 +117,21 @@ def _copy_lines(node):
     return "".join(lines)
 
 
+def _active_nodes(graph, nodes):
+    """Ids of nodes carrying signal: reachable from DeviceIn along links."""
+    reach = set()
+    stack = [n["id"] for n in graph.get("nodes", []) if n["type"] == "DeviceIn"]
+    while stack:
+        nid = stack.pop()
+        if nid in reach:
+            continue
+        reach.add(nid)
+        for l in graph.get("links", []):
+            if l["from"]["node"] == nid and l["to"]["node"] not in reach:
+                stack.append(l["to"]["node"])
+    return reach
+
+
 def compile_graph(graph):
     """Returns {text, errors, warnings}."""
     nodes = nodes_by_id(graph)
@@ -136,6 +151,7 @@ def compile_graph(graph):
              "Device: %s" % device, ""]
 
     current_sel = None
+    active = _active_nodes(graph, nodes)
     for nid in order:
         n = nodes[nid]
         t = n["type"]
@@ -149,11 +165,16 @@ def compile_graph(graph):
             lines.append("# " + str(p(n, "text", "")))
             continue
         if t == "Stage":
-            lines.append("Stage: %s" % p(n, "stage", "post-mix"))
-            lines.append("")
+            line = "Stage: %s" % p(n, "stage", "post-mix")
+            if nid not in active:      # unconnected → keep, but disable
+                lines.append("# " + line)
+            else:
+                lines.append(line)
+                lines.append("")
             continue
         if t == "Include":
-            lines.append("Include: %s" % p(n, "file", ""))
+            line = "Include: %s" % p(n, "file", "")
+            lines.append(line if nid in active else "# " + line)
             continue
         if t == "Copy":
             cl = _copy_lines(n)
@@ -169,6 +190,15 @@ def compile_graph(graph):
 
         sel = sort_channels(parse_channels(p(n, "channels"))
                             or list(_pin_groups(graph, nid)))
+        if nid not in active:
+            # unconnected node: must not affect the real config —
+            # emit it commented out (APO Editor style), settings preserved
+            if sel:
+                lines.append("# Channel: " + " ".join(sel))
+            fl = _filter_lines(n)
+            if fl:
+                lines.append("# " + fl.rstrip())
+            continue
         if not sel:
             warnings.append("Node %r has no channels connected" % p(n, "name", nid))
             continue

@@ -195,9 +195,13 @@ async def apo_import(request):
     from .parser import config_to_graph
     try:
         body = await request.json()
-        path = body.get("path") or DEFAULT_TARGET
-        with open(path, "r", encoding="utf-8", errors="replace") as f:
-            text = f.read()
+        if "text" in body:
+            text = body["text"]
+            path = body.get("path") or "<text>"
+        else:
+            path = body.get("path") or DEFAULT_TARGET
+            with open(path, "r", encoding="utf-8", errors="replace") as f:
+                text = f.read()
         graph, warnings = config_to_graph(text)
         return _json({"graph": graph, "warnings": warnings, "path": path})
     except FileNotFoundError:
