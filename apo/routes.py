@@ -66,9 +66,11 @@ async def apo_css(request):
 @routes.get("/api/apo/volume")
 async def apo_volume(request):
     """Live Windows master volume for the loudness analysis point."""
-    from .winvolume import get_master_volume
+    import asyncio
+    from .winvolume import get_master_volume_cached
     try:
-        scalar, db = get_master_volume()
+        loop = asyncio.get_event_loop()
+        scalar, db = await loop.run_in_executor(None, get_master_volume_cached)
         return _json({"ok": True, "scalar": scalar, "db": db})
     except Exception as e:
         return _json({"ok": False, "db": 0.0, "scalar": 0.0, "error": str(e)})

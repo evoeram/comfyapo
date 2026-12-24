@@ -31,11 +31,13 @@ const UI = window.UI = {
     // live Windows volume: initial sync + re-analyze when it changes
     await this.syncLiveVolume();
     setInterval(async () => {
+      if (!APO.state.nodes.some(n => n.type === "LoudnessCorrection" &&
+                                     n.params.liveVolume)) return;
       const before = APO.liveDb;
       const db = await this.syncLiveVolume();
       if (db !== null && before !== null && db !== before && this.autoAnalyze)
         this.analyze();
-    }, 3000);
+    }, 750);
   },
 
   status(msg, cls) {

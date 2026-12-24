@@ -6,6 +6,8 @@ volume, so the analysis volume follows the real Windows master volume.
 
 import ctypes
 import math
+import threading
+import time
 from ctypes import POINTER, byref, c_float, c_int, c_ulong, c_ushort
 from ctypes import c_ubyte, c_void_p, HRESULT, WINFUNCTYPE
 
@@ -89,3 +91,22 @@ def get_master_volume():
                 except Exception:
                     pass
         ole32.CoUninitialize()
+
+
+# COM init on an audio device is not instant: cache the reading and do it
+# off the request thread so polling never blocks the HTTP event loop.
+_cache = {"ts": 0.0, "value": (0.0, -100.0)}
+_lock = threading.Lock()
+_TTL = 0.5  # seconds
+
+
+def get_master_volume_cached(ttl=_TTL):
+    now = time.monotonic()
+    with _lock:
+        if now - _cache["ts"] < ttl:
+            return _cache["value"]
+    value = get_master_volume()
+    with _lock:
+        _cache["ts"] = time.monotonic()
+        _cache["value"] = value
+    return value
