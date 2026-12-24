@@ -152,7 +152,60 @@ const EQ_H = 82;   // GraphicEQ: response-curve area between widgets and pins
 /* on-card widgets (ComfyUI style): every filter field is rendered on the node */
 function widgetFields(n) {
   const d = APO.defs[n.type];
+  if (d && n.type === "Liveprog") return liveprogFields(n);
   return (d && d.fields) ? d.fields : [];
+}
+
+/* ---------- Liveprog: one value widget per key=value pair ---------- */
+
+function parseLiveprogParams(s) {
+  const pairs = [];
+  String(s || "").split(/\s+/).forEach(tok => {
+    if (!tok) return;
+    const m = tok.match(/^(\w+)=(.*)$/);
+    if (m && m[2] !== "" && isFinite(parseFloat(m[2])))
+      pairs.push({ k: m[1], v: parseFloat(m[2]), raw: tok });
+    else
+      pairs.push({ k: tok, v: 0, raw: tok, fixed: true }); // non-numeric: keep as-is
+  });
+  return pairs;
+}
+
+function serializeLiveprogParams(pairs) {
+  return pairs.map(pr => pr.fixed ? pr.raw : (pr.k + "=" + pr.v)).join(" ");
+}
+
+function liveprogFields(n) {
+  const d = APO.defs["Liveprog"] || { fields: [] };
+  const out = [];
+  for (const f of d.fields) {
+    if (f.key === "params") {
+      parseLiveprogParams(n.params.params).forEach((pr, i) => {
+        if (!pr.fixed)
+          out.push({ key: "params", label: pr.k, type: "float", step: 0.01, lpi: i });
+      });
+    } else out.push(f);
+  }
+  return out;
+}
+
+/* widget value read/write (Liveprog pairs live inside the params string) */
+function widgetVal(n, f) {
+  if (f.lpi !== undefined) {
+    const pr = parseLiveprogParams(n.params.params)[f.lpi];
+    return pr ? pr.v : 0;
+  }
+  return n.params[f.key];
+}
+
+function setWidgetVal(n, f, v) {
+  if (f.lpi !== undefined) {
+    const pairs = parseLiveprogParams(n.params.params);
+    if (pairs[f.lpi]) pairs[f.lpi].v = v;
+    n.params.params = serializeLiveprogParams(pairs);
+    return;
+  }
+  n.params[f.key] = v;
 }
 
 function widgetRectW(n, i) {
@@ -483,7 +536,7 @@ function drawWidgets(n, p, z) {  const fields = widgetFields(n);
     const r = widgetRectW(n, i);
     const a = w2s({ x: r.x, y: r.y });
     const ww = r.w * z, wh = r.h * z;
-    const v = n.params[f.key];
+    const v = widgetVal(n, f);
 
     // strip
     ctx.fillStyle = "#1c2028";
@@ -715,7 +768,7 @@ function openTextEditor(hit, multiline) {
   const rect = widgetScreenRect(hit);
   const ed = document.createElement(multiline ? "textarea" : "input");
   ed.className = "wgt-edit";
-  ed.value = n.params[f.key] ?? "";
+  ed.value = widgetVal(n, f) ?? "";
   ed.spellcheck = false;
   ed.style.left = rect.x + "px";
   ed.style.top = rect.y + "px";
@@ -724,8 +777,8 @@ function openTextEditor(hit, multiline) {
   const wrap = document.getElementById("canvas-wrap");
   const commit = () => {
     if (!ed.parentNode) return;
-    if (ed.value !== String(n.params[f.key] ?? "")) {
-      n.params[f.key] = ed.value;
+    if (ed.value !== String(widgetVal(n, f) ?? "")) {
+      setWidgetVal(n, f, ed.value);
       relayoutPins(); UI.inspector(); draw(); scheduleAuto();
     }
     closeWidgetEditor();
@@ -845,7 +898,7 @@ canvas.addEventListener("mousedown", e => {
       }
       drag.mode = "widget";
       drag.wgt = { node: wgt.node, field: f, sx: e.clientX,
-                   start: Number(wgt.node.params[f.key]) || 0,
+                   start: Number(widgetVal(wgt.node, f)) || 0,
                    step: f.step || (f.type === "int" ? 1 : 0.1),
                    min: f.min, max: f.max };
       UI.inspector(); draw();
@@ -896,8 +949,8 @@ window.addEventListener("mousemove", e => {
     const dec = (String(d.step).split(".")[1] || "").length;
     v = Number(v.toFixed(dec));
     if (d.field.type === "int") v = Math.round(v);
-    if (String(d.node.params[d.field.key]) !== String(v)) {
-      d.node.params[d.field.key] = v;
+    if (String(widgetVal(d.node, d.field)) !== String(v)) {
+      setWidgetVal(d.node, d.field, v);
       draw(); scheduleAuto();
     }
     return;
