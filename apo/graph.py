@@ -4,7 +4,7 @@ from .filters import CHANNEL_PRESETS, param
 
 BYPASSABLE = {"Preamp", "Peaking", "LowPass", "HighPass", "LowShelf", "HighShelf",
               "BandPass", "Notch", "AllPass", "Linkwitz", "GraphicEQ", "Delay",
-              "Convolution"}
+              "Convolution", "Liveprog"}
 
 
 def nodes_by_id(graph):

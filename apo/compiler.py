@@ -50,6 +50,11 @@ def _filter_lines(node):
         pts = parse_points(p(node, "points", ""))
         body = " ".join("%s %s;" % (fnum(f, 3), fnum(g, 3)) for f, g in pts)
         return "GraphicEQ: %s\n" % body
+    if t == "Liveprog":
+        filep = str(p(node, "file", "") or "")
+        prm = str(p(node, "params", "") or "").strip()
+        return "Liveprog: %s%s\n" % (('"%s"' % filep) if " " in filep else filep,
+                                     (" " + prm) if prm else "")
     if t == "Linkwitz":
         return ("LinkwitzTransform: f0 %s Q0 %s fp %s Qp %s\n"
                         % (fnum(p(node, "f0")), fnum(p(node, "q0")),
@@ -465,8 +470,8 @@ def _node_biquads(n, sr):
                                       int(p(n, "subsonicOrder", 1)),
                                       float(p(n, "subsonicQ", 0.707)), sr))
         return items
-    if t == "Delay" or t == "Convolution":
-        return []  # flat magnitude (IR analysis not done)
+    if t == "Delay" or t == "Convolution" or t == "Liveprog":
+        return []  # flat magnitude (IR/script response not simulated)
     token = {"LowPass": "LP", "HighPass": "HP", "BandPass": "BP", "Notch": "NO",
              "AllPass": "AP", "Peaking": "PK", "LowShelf": "LS",
              "HighShelf": "HS"}[t]

@@ -147,6 +147,7 @@ function nodeHasOutChan(n, ch) {
 
 const NODE_W = 190, HEAD_H = 26, ROW_H = 22, PIN_R = 5;
 const WGT_H = 18, WGT_GAP = 3, WGT_MARGIN = 6;
+const EQ_H = 82;   // GraphicEQ: response-curve area between widgets and pins
 
 /* on-card widgets (ComfyUI style): every filter field is rendered on the node */
 function widgetFields(n) {
@@ -168,7 +169,7 @@ function widgetsHeight(n) {
 function pinsTop(n) {
   if (n.type === "Comment") return HEAD_H + 4;
   if (n.type === "DeviceOut") return HEAD_H + 10 + 18; // + summary row
-  return HEAD_H + 10 + widgetsHeight(n);
+  return HEAD_H + 10 + widgetsHeight(n) + (n.type === "GraphicEQ" ? EQ_H : 0);
 }
 
 function nodeHeight(n) {
@@ -368,6 +369,7 @@ function drawNode(n) {
     }
   } else {
     drawWidgets(n, p, z);
+    if (n.type === "GraphicEQ") drawEqCurve(n, p, z);
   }
 
   // pins
@@ -403,8 +405,78 @@ function isLiveVolume(n, f) {
          n.params.liveVolume;
 }
 
-function drawWidgets(n, p, z) {
-  const fields = widgetFields(n);
+/* ---------- GraphicEQ curve on the card ---------- */
+
+/* points from the multiline widget: "freq gain" per line / ";"-separated */
+function eqPoints(n) {
+  return String(n.params.points || "").split(/[\n;]/).map(s => {
+    const t = s.trim().split(/\s+/);
+    return t.length >= 2 ? [parseFloat(t[0]), parseFloat(t[1])] : null;
+  }).filter(pt => pt && isFinite(pt[0]) && isFinite(pt[1]))
+    .sort((a, b) => a[0] - b[0]);
+}
+
+/* port of APO helpers/GainIterator.cpp: linear in dB, log-frequency,
+   constant gain outside the point range */
+function eqGainAt(pts, f) {
+  if (!pts.length) return 0;
+  if (f <= pts[0][0]) return pts[0][1];
+  if (f >= pts[pts.length - 1][0]) return pts[pts.length - 1][1];
+  for (let i = 1; i < pts.length; i++) {
+    if (f <= pts[i][0]) {
+      const lf = Math.log(f);
+      const t = (lf - Math.log(pts[i - 1][0])) /
+                (Math.log(pts[i][0]) - Math.log(pts[i - 1][0]));
+      return pts[i - 1][1] + t * (pts[i][1] - pts[i - 1][1]);
+    }
+  }
+  return pts[pts.length - 1][1];
+}
+
+function drawEqCurve(n, p, z) {
+  const x0 = p.x + 6 * z, y0 = p.y + (HEAD_H + 4 + widgetsHeight(n)) * z;
+  const ww = (NODE_W - 12) * z, hh = (EQ_H - 8) * z;
+
+  ctx.fillStyle = "#171b22";
+  roundRect(x0, y0, ww, hh, 3.5 * z); ctx.fill();
+  ctx.strokeStyle = "rgba(0,0,0,0.45)"; ctx.lineWidth = 1;
+  roundRect(x0, y0, ww, hh, 3.5 * z); ctx.stroke();
+
+  const pts = eqPoints(n);
+  const F0 = 20, F1 = 20000;
+  let lo = -6, hi = 6;
+  pts.forEach(pt => { if (pt[1] > hi) hi = pt[1]; if (pt[1] < lo) lo = pt[1]; });
+  const pad = Math.max(2, (hi - lo) * 0.15);
+  lo -= pad; hi += pad;
+  const X = f => x0 + Math.log(Math.max(f, F0) / F0) / Math.log(F1 / F0) * ww;
+  const Y = g => y0 + (1 - (g - lo) / (hi - lo)) * hh;
+
+  // 0 dB reference
+  ctx.strokeStyle = "rgba(255,255,255,0.14)";
+  ctx.beginPath(); ctx.moveTo(x0 + 1, Y(0)); ctx.lineTo(x0 + ww - 1, Y(0)); ctx.stroke();
+
+  // response curve
+  const col = (APO.defs[n.type] || {}).color || "#0e7490";
+  ctx.beginPath();
+  const N = 48;
+  for (let i = 0; i <= N; i++) {
+    const f = F0 * Math.pow(F1 / F0, i / N);
+    const x = X(f), y = Y(eqGainAt(pts, f));
+    if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+  }
+  ctx.strokeStyle = col; ctx.lineWidth = 1.6 * z; ctx.stroke();
+
+  // node dots
+  for (const pt of pts) {
+    ctx.beginPath();
+    ctx.arc(X(pt[0]), Math.max(y0 + 2, Math.min(y0 + hh - 2, Y(pt[1]))),
+            2.4 * z, 0, 7);
+    ctx.fillStyle = "#e6ebf2"; ctx.fill();
+    ctx.strokeStyle = "#12151a"; ctx.lineWidth = 1; ctx.stroke();
+  }
+}
+
+function drawWidgets(n, p, z) {  const fields = widgetFields(n);
   if (!fields.length) return;
   const def = APO.defs[n.type];
   fields.forEach((f, i) => {
@@ -565,6 +637,15 @@ function widgetAt(sp) {
     const n = st.nodes[i];
     const fields = widgetFields(n);
     if (!fields.length) continue;
+    // GraphicEQ: the curve area acts as the points editor hit region
+    if (n.type === "GraphicEQ") {
+      const cy = n.y + HEAD_H + 4 + widgetsHeight(n);
+      const a = w2s({ x: n.x + 6, y: cy });
+      const b = w2s({ x: n.x + NODE_W - 6, y: cy + EQ_H - 8 });
+      const pi = fields.findIndex(f => f.key === "points");
+      if (pi >= 0 && sp.x >= a.x && sp.x <= b.x && sp.y >= a.y && sp.y <= b.y)
+        return { node: n, field: fields[pi], idx: pi };
+    }
     for (let k = 0; k < fields.length; k++) {
       const r = widgetRectW(n, k);
       const a = w2s({ x: r.x, y: r.y }), b = w2s({ x: r.x + r.w, y: r.y + r.h });

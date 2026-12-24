@@ -291,6 +291,15 @@ FILTER_DEFS = {
              "options": ["capture", "pre-mix", "post-mix"], "default": "post-mix"},
         ],
     },
+    "Liveprog": {
+        "label": "Liveprog script", "kind": "other", "color": "#a855f7", "icon": "LPG",
+        "desc": "Liveprog: EEL2 script (.eel), parameters as key=value pairs.",
+        "fields": [
+            {"key": "file", "label": "Script", "type": "text", "default": "script.eel"},
+            {"key": "params", "label": "Params (key=value ...)", "type": "text", "default": ""},
+            {"key": "channels", "label": "Channels", "type": "text", "default": ""},
+        ],
+    },
     "Comment": {
         "label": "Comment", "kind": "other", "color": "#3f4650", "icon": "#",
         "desc": "Comment line in the generated config.",
@@ -307,7 +316,8 @@ FILTER_KINDS = {
     "eq": ["Preamp", "Peaking", "LowPass", "HighPass", "LowShelf", "HighShelf",
            "BandPass", "Notch", "AllPass", "Linkwitz", "GraphicEQ", "IIR"],
     "time": ["Delay"],
-    "other": ["Convolution", "Include", "Stage", "LoudnessCorrection", "Comment"],
+    "other": ["Convolution", "Include", "Stage", "LoudnessCorrection", "Liveprog",
+              "Comment"],
 }
 
 # canonical pin ordering used everywhere (parser, compiler, UI pins)

@@ -1,0 +1,548 @@
+{
+ "nodes": [
+  {
+   "id": "n1",
+   "type": "DeviceIn",
+   "name": "Device In",
+   "x": 60,
+   "y": 100,
+   "params": {
+    "device": "All",
+    "preset": "Custom",
+    "channels": "L R C LFE RL RR"
+   },
+   "ghostPins": false,
+   "inPins": [],
+   "outPins": [
+    "L",
+    "R",
+    "C",
+    "LFE",
+    "RL",
+    "RR"
+   ],
+   "activeChans": [
+    "L",
+    "R",
+    "C",
+    "LFE",
+    "RL",
+    "RR"
+   ]
+  },
+  {
+   "id": "n2",
+   "type": "Include",
+   "name": "Include",
+   "x": 60,
+   "y": 493,
+   "params": {
+    "file": "LineToWin.txt"
+   },
+   "ghostPins": true,
+   "activeChans": null,
+   "inPins": [
+    "L",
+    "R",
+    "C",
+    "LFE",
+    "RL",
+    "RR"
+   ],
+   "outPins": [
+    "L",
+    "R",
+    "C",
+    "LFE",
+    "RL",
+    "RR"
+   ]
+  },
+  {
+   "id": "n3",
+   "type": "LoudnessCorrection",
+   "name": "Loudness correction",
+   "x": 290,
+   "y": 100,
+   "params": {
+    "state": "1",
+    "referenceLevel": 0,
+    "referenceOffset": 0,
+    "attenuation": 1,
+    "lowShelfFreq": 75,
+    "lowShelfSlope": 0.52,
+    "lowShelfGainRatio": 0.55,
+    "highShelfFreq": 10000,
+    "highShelfSlope": 0.9,
+    "highShelfGainRatio": 0.225,
+    "subsonicState": "1",
+    "subsonicCutoff": 25,
+    "subsonicOrder": 1,
+    "subsonicQ": 0.707,
+    "liveVolume": true,
+    "volume": -15.9,
+    "channels": ""
+   },
+   "ghostPins": false,
+   "activeChans": [
+    "L",
+    "R",
+    "C",
+    "LFE",
+    "RL",
+    "RR"
+   ],
+   "inPins": [
+    "L",
+    "R",
+    "C",
+    "LFE",
+    "RL",
+    "RR"
+   ],
+   "outPins": [
+    "L",
+    "R",
+    "C",
+    "LFE",
+    "RL",
+    "RR"
+   ]
+  },
+  {
+   "id": "n4",
+   "type": "Preamp",
+   "name": "Preamp",
+   "x": 514,
+   "y": 301,
+   "params": {
+    "gain": -6,
+    "channels": [
+     "C",
+     "LFE"
+    ]
+   },
+   "ghostPins": false,
+   "activeChans": [
+    "C",
+    "LFE"
+   ],
+   "inPins": [
+    "C",
+    "LFE"
+   ],
+   "outPins": [
+    "C",
+    "LFE"
+   ]
+  },
+  {
+   "id": "n5",
+   "type": "Preamp",
+   "name": "Preamp",
+   "x": 531,
+   "y": 539,
+   "params": {
+    "gain": -3,
+    "channels": [
+     "RL",
+     "RR"
+    ]
+   },
+   "ghostPins": false,
+   "activeChans": [
+    "RL",
+    "RR"
+   ],
+   "inPins": [
+    "RL",
+    "RR"
+   ],
+   "outPins": [
+    "RL",
+    "RR"
+   ]
+  },
+  {
+   "id": "n6",
+   "type": "Preamp",
+   "name": "Preamp",
+   "x": 512,
+   "y": 103,
+   "params": {
+    "gain": -6,
+    "channels": [
+     "C"
+    ]
+   },
+   "ghostPins": false,
+   "activeChans": [
+    "C"
+   ],
+   "inPins": [
+    "C"
+   ],
+   "outPins": [
+    "C"
+   ]
+  },
+  {
+   "id": "n7",
+   "type": "LowPass",
+   "name": "Low-pass",
+   "x": 776,
+   "y": 437,
+   "params": {
+    "freq": 100,
+    "order": 2,
+    "q": 0.7071,
+    "channels": [
+     "C",
+     "LFE"
+    ]
+   },
+   "ghostPins": false,
+   "activeChans": [
+    "C",
+    "LFE"
+   ],
+   "inPins": [
+    "C",
+    "LFE"
+   ],
+   "outPins": [
+    "C",
+    "LFE"
+   ]
+  },
+  {
+   "id": "n8",
+   "type": "Linkwitz",
+   "name": "Linkwitz transform",
+   "x": 779,
+   "y": 185,
+   "params": {
+    "f0": 49.5,
+    "q0": 0.707,
+    "fp": 14.6,
+    "qp": 0.6,
+    "channels": [
+     "LFE"
+    ]
+   },
+   "ghostPins": false,
+   "activeChans": [
+    "LFE"
+   ],
+   "inPins": [
+    "LFE"
+   ],
+   "outPins": [
+    "LFE"
+   ]
+  },
+  {
+   "id": "n9",
+   "type": "DeviceOut",
+   "name": "Device Out",
+   "x": 1017,
+   "y": 297,
+   "params": {},
+   "ghostPins": false,
+   "activeChans": [
+    "L",
+    "R",
+    "C",
+    "LFE",
+    "RL",
+    "RR"
+   ],
+   "inPins": [
+    "L",
+    "R",
+    "C",
+    "LFE",
+    "RL",
+    "RR"
+   ],
+   "outPins": []
+  }
+ ],
+ "links": [
+  {
+   "from": {
+    "node": "n1",
+    "ch": "L"
+   },
+   "to": {
+    "node": "n3",
+    "ch": "L"
+   }
+  },
+  {
+   "from": {
+    "node": "n1",
+    "ch": "R"
+   },
+   "to": {
+    "node": "n3",
+    "ch": "R"
+   }
+  },
+  {
+   "from": {
+    "node": "n1",
+    "ch": "C"
+   },
+   "to": {
+    "node": "n3",
+    "ch": "C"
+   }
+  },
+  {
+   "from": {
+    "node": "n1",
+    "ch": "LFE"
+   },
+   "to": {
+    "node": "n3",
+    "ch": "LFE"
+   }
+  },
+  {
+   "from": {
+    "node": "n1",
+    "ch": "RL"
+   },
+   "to": {
+    "node": "n3",
+    "ch": "RL"
+   }
+  },
+  {
+   "from": {
+    "node": "n1",
+    "ch": "RR"
+   },
+   "to": {
+    "node": "n3",
+    "ch": "RR"
+   }
+  },
+  {
+   "from": {
+    "node": "n3",
+    "ch": "L"
+   },
+   "to": {
+    "node": "n4",
+    "ch": "C"
+   }
+  },
+  {
+   "from": {
+    "node": "n3",
+    "ch": "R"
+   },
+   "to": {
+    "node": "n4",
+    "ch": "C"
+   }
+  },
+  {
+   "from": {
+    "node": "n3",
+    "ch": "L"
+   },
+   "to": {
+    "node": "n4",
+    "ch": "LFE"
+   }
+  },
+  {
+   "from": {
+    "node": "n3",
+    "ch": "R"
+   },
+   "to": {
+    "node": "n4",
+    "ch": "LFE"
+   }
+  },
+  {
+   "from": {
+    "node": "n3",
+    "ch": "LFE"
+   },
+   "to": {
+    "node": "n4",
+    "ch": "LFE"
+   }
+  },
+  {
+   "from": {
+    "node": "n3",
+    "ch": "RL"
+   },
+   "to": {
+    "node": "n5",
+    "ch": "RL"
+   }
+  },
+  {
+   "from": {
+    "node": "n3",
+    "ch": "RR"
+   },
+   "to": {
+    "node": "n5",
+    "ch": "RR"
+   }
+  },
+  {
+   "from": {
+    "node": "n4",
+    "ch": "C"
+   },
+   "to": {
+    "node": "n6",
+    "ch": "C"
+   }
+  },
+  {
+   "from": {
+    "node": "n6",
+    "ch": "C"
+   },
+   "to": {
+    "node": "n7",
+    "ch": "C"
+   }
+  },
+  {
+   "from": {
+    "node": "n4",
+    "ch": "LFE"
+   },
+   "to": {
+    "node": "n7",
+    "ch": "LFE"
+   }
+  },
+  {
+   "from": {
+    "node": "n7",
+    "ch": "LFE"
+   },
+   "to": {
+    "node": "n8",
+    "ch": "LFE"
+   }
+  },
+  {
+   "from": {
+    "node": "n3",
+    "ch": "L"
+   },
+   "to": {
+    "node": "n9",
+    "ch": "L"
+   }
+  },
+  {
+   "from": {
+    "node": "n3",
+    "ch": "R"
+   },
+   "to": {
+    "node": "n9",
+    "ch": "R"
+   }
+  },
+  {
+   "from": {
+    "node": "n7",
+    "ch": "C"
+   },
+   "to": {
+    "node": "n9",
+    "ch": "C"
+   }
+  },
+  {
+   "from": {
+    "node": "n8",
+    "ch": "LFE"
+   },
+   "to": {
+    "node": "n9",
+    "ch": "LFE"
+   }
+  },
+  {
+   "from": {
+    "node": "n3",
+    "ch": "L"
+   },
+   "to": {
+    "node": "n9",
+    "ch": "RL"
+   }
+  },
+  {
+   "from": {
+    "node": "n7",
+    "ch": "C"
+   },
+   "to": {
+    "node": "n9",
+    "ch": "RL"
+   }
+  },
+  {
+   "from": {
+    "node": "n5",
+    "ch": "RL"
+   },
+   "to": {
+    "node": "n9",
+    "ch": "RL"
+   }
+  },
+  {
+   "from": {
+    "node": "n3",
+    "ch": "R"
+   },
+   "to": {
+    "node": "n9",
+    "ch": "RR"
+   }
+  },
+  {
+   "from": {
+    "node": "n7",
+    "ch": "C"
+   },
+   "to": {
+    "node": "n9",
+    "ch": "RR"
+   }
+  },
+  {
+   "from": {
+    "node": "n5",
+    "ch": "RR"
+   },
+   "to": {
+    "node": "n9",
+    "ch": "RR"
+   }
+  }
+ ],
+ "view": {
+  "z": 1.0889136184219936,
+  "x": 88.93346014440337,
+  "y": -96.83848288868398
+ }
+}
