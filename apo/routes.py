@@ -1,8 +1,6 @@
 """HTTP routes for the ComfyAPO editor.
 
-Shared by two launch modes:
-  - inside ComfyUI (routes added to PromptServer app in __init__.py)
-  - standalone server (standalone.py, no torch / no ComfyUI)
+Served by the standalone server (standalone.py, aiohttp + numpy only).
 """
 
 import json

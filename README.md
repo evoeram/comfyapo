@@ -11,11 +11,6 @@ python C:\dev\comfyapo\standalone.py
 ```
 Редактор: **http://127.0.0.1:8189/comfyapo**
 
-Опционально можно использовать внутри ComfyUI: скопируйте папку в
-`custom_nodes/comfy-apo` — тогда редактор будет доступен на
-http://127.0.0.1:8188/comfyapo, а нода `ComfyAPO Config` позволит
-компилировать граф из workflow.
-
 ## Интерфейс
 
 ```
@@ -75,7 +70,6 @@ http://127.0.0.1:8188/comfyapo, а нода `ComfyAPO Config` позволит
 
 ```
 comfyapo/
-  __init__.py     — опциональная интеграция с ComfyUI (роуты + нода)
   apo/filters.py  — определения фильтров (общие для фронта и бека)
   apo/biquad.py   — расчёт коэффициентов и АЧХ (по BiQuad.cpp APO)
   apo/graph.py    — валидация, топологическая сортировка
