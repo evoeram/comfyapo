@@ -253,7 +253,7 @@ FILTER_DEFS = {
         "fields": [
             {"key": "points", "label": "Points (freq gain)", "type": "points",
              "default": "20 0\n100 0\n1000 0\n10000 0\n20000 0",
-             "hint": "one 'freq gain' pair per line"},
+             "hint": "drag dots on the curve; dblclick = add/remove point"},
             {"key": "channels", "label": "Channels", "type": "text", "default": ""},
         ],
     },

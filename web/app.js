@@ -460,6 +460,8 @@ function isLiveVolume(n, f) {
 
 /* ---------- GraphicEQ curve on the card ---------- */
 
+const EQ_F0 = 20, EQ_F1 = 20000, EQ_GMAX = 24;
+
 /* points from the multiline widget: "freq gain" per line / ";"-separated */
 function eqPoints(n) {
   return String(n.params.points || "").split(/[\n;]/).map(s => {
@@ -467,6 +469,24 @@ function eqPoints(n) {
     return t.length >= 2 ? [parseFloat(t[0]), parseFloat(t[1])] : null;
   }).filter(pt => pt && isFinite(pt[0]) && isFinite(pt[1]))
     .sort((a, b) => a[0] - b[0]);
+}
+
+function setEqPoints(n, pts) {
+  n.params.points = pts.map(pt => pt[0] + " " + pt[1]).join("\n");
+}
+
+/* curve area in world coords + dB scale (auto from points, min ±6) */
+function eqCurveRect(n) {
+  return { x: n.x + 6, y: n.y + HEAD_H + 4 + widgetsHeight(n),
+           w: NODE_W - 12, h: EQ_H - 8 };
+}
+
+function eqScale(n) {
+  const pts = eqPoints(n);
+  let lo = -6, hi = 6;
+  pts.forEach(pt => { if (pt[1] > hi) hi = pt[1]; if (pt[1] < lo) lo = pt[1]; });
+  const pad = Math.max(2, (hi - lo) * 0.15);
+  return { pts, lo: lo - pad, hi: hi + pad };
 }
 
 /* port of APO helpers/GainIterator.cpp: linear in dB, log-frequency,
@@ -486,6 +506,17 @@ function eqGainAt(pts, f) {
   return pts[pts.length - 1][1];
 }
 
+function eqX(r, f) { return r.x + Math.log(Math.max(f, EQ_F0) / EQ_F0) / Math.log(EQ_F1 / EQ_F0) * r.w; }
+function eqY(r, g, sc) { return r.y + (1 - (g - sc.lo) / (sc.hi - sc.lo)) * r.h; }
+function eqFreqOf(r, wx) { return EQ_F0 * Math.pow(EQ_F1 / EQ_F0, (wx - r.x) / r.w); }
+function eqGainOf(r, wy, sc) { return sc.lo + (1 - (wy - r.y) / r.h) * (sc.hi - sc.lo); }
+function eqSnapFreq(f) {
+  if (f >= 1000) return Math.round(f / 10) * 10;
+  if (f >= 100) return Math.round(f);
+  return Math.round(f * 10) / 10;
+}
+function eqSnapGain(g) { return Math.round(g * 10) / 10; }
+
 function drawEqCurve(n, p, z) {
   const x0 = p.x + 6 * z, y0 = p.y + (HEAD_H + 4 + widgetsHeight(n)) * z;
   const ww = (NODE_W - 12) * z, hh = (EQ_H - 8) * z;
@@ -495,14 +526,14 @@ function drawEqCurve(n, p, z) {
   ctx.strokeStyle = "rgba(0,0,0,0.45)"; ctx.lineWidth = 1;
   roundRect(x0, y0, ww, hh, 3.5 * z); ctx.stroke();
 
-  const pts = eqPoints(n);
-  const F0 = 20, F1 = 20000;
-  let lo = -6, hi = 6;
-  pts.forEach(pt => { if (pt[1] > hi) hi = pt[1]; if (pt[1] < lo) lo = pt[1]; });
-  const pad = Math.max(2, (hi - lo) * 0.15);
-  lo -= pad; hi += pad;
-  const X = f => x0 + Math.log(Math.max(f, F0) / F0) / Math.log(F1 / F0) * ww;
-  const Y = g => y0 + (1 - (g - lo) / (hi - lo)) * hh;
+  // while a point is being dragged, keep the scale frozen; after release
+  // keep it until the next grab so the curve does not jump under the cursor
+  const frozen = n._eqFrozen;
+  const sc = (drag.mode === "eqpoint" && drag.eq.node === n) ? drag.eq.sc
+           : (frozen || eqScale(n));
+  const pts = sc.pts;
+  const X = f => x0 + Math.log(Math.max(f, EQ_F0) / EQ_F0) / Math.log(EQ_F1 / EQ_F0) * ww;
+  const Y = g => y0 + (1 - (g - sc.lo) / (sc.hi - sc.lo)) * hh;
 
   // 0 dB reference
   ctx.strokeStyle = "rgba(255,255,255,0.14)";
@@ -513,23 +544,28 @@ function drawEqCurve(n, p, z) {
   ctx.beginPath();
   const N = 48;
   for (let i = 0; i <= N; i++) {
-    const f = F0 * Math.pow(F1 / F0, i / N);
+    const f = EQ_F0 * Math.pow(EQ_F1 / EQ_F0, i / N);
     const x = X(f), y = Y(eqGainAt(pts, f));
     if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
   }
   ctx.strokeStyle = col; ctx.lineWidth = 1.6 * z; ctx.stroke();
 
-  // node dots
-  for (const pt of pts) {
+  // node dots (the one being dragged is highlighted)
+  for (let i = 0; i < pts.length; i++) {
+    const pt = pts[i];
     ctx.beginPath();
     ctx.arc(X(pt[0]), Math.max(y0 + 2, Math.min(y0 + hh - 2, Y(pt[1]))),
-            2.4 * z, 0, 7);
-    ctx.fillStyle = "#e6ebf2"; ctx.fill();
+            (drag.mode === "eqpoint" && drag.eq.node === n && drag.eq.idx === i
+             ? 3.6 : 2.4) * z, 0, 7);
+    ctx.fillStyle = (drag.mode === "eqpoint" && drag.eq.node === n &&
+                     drag.eq.idx === i) ? "#f0b45c" : "#e6ebf2";
+    ctx.fill();
     ctx.strokeStyle = "#12151a"; ctx.lineWidth = 1; ctx.stroke();
   }
 }
 
-function drawWidgets(n, p, z) {  const fields = widgetFields(n);
+function drawWidgets(n, p, z) {
+  const fields = widgetFields(n);
   if (!fields.length) return;
   const def = APO.defs[n.type];
   fields.forEach((f, i) => {
@@ -690,14 +726,14 @@ function widgetAt(sp) {
     const n = st.nodes[i];
     const fields = widgetFields(n);
     if (!fields.length) continue;
-    // GraphicEQ: the curve area acts as the points editor hit region
+    // GraphicEQ: the curve area acts as the interactive response editor
     if (n.type === "GraphicEQ") {
       const cy = n.y + HEAD_H + 4 + widgetsHeight(n);
       const a = w2s({ x: n.x + 6, y: cy });
       const b = w2s({ x: n.x + NODE_W - 6, y: cy + EQ_H - 8 });
       const pi = fields.findIndex(f => f.key === "points");
       if (pi >= 0 && sp.x >= a.x && sp.x <= b.x && sp.y >= a.y && sp.y <= b.y)
-        return { node: n, field: fields[pi], idx: pi };
+        return { node: n, field: fields[pi], idx: pi, curve: true };
     }
     for (let k = 0; k < fields.length; k++) {
       const r = widgetRectW(n, k);
@@ -779,6 +815,7 @@ function openTextEditor(hit, multiline) {
     if (!ed.parentNode) return;
     if (ed.value !== String(widgetVal(n, f) ?? "")) {
       setWidgetVal(n, f, ed.value);
+      delete n._eqFrozen;
       relayoutPins(); UI.inspector(); draw(); scheduleAuto();
     }
     closeWidgetEditor();
@@ -880,6 +917,30 @@ canvas.addEventListener("mousedown", e => {
     const f = wgt.field;
     st.sel = wgt.node; st.selLink = null;
     closeWidgetEditor();
+    // GraphicEQ curve: grab a point (or just select the node)
+    if (wgt.curve && f.key === "points") {
+      const n = wgt.node;
+      // continue with the frozen scale from the previous drag (no jump);
+      // rescale only happens when points change from elsewhere
+      const sc = n._eqFrozen || eqScale(n), r = eqCurveRect(n);
+      let hit = -1;
+      sc.pts.forEach((pt, i) => {
+        const a = w2s({ x: eqX(r, pt[0]), y: eqY(r, pt[1], sc) });
+        if (Math.hypot(sp.x - a.x, sp.y - a.y) <= 10) hit = i;
+      });
+      if (hit >= 0) {
+        drag.mode = "eqpoint";
+        drag.eq = { node: n, idx: hit, sc, r };
+        UI.inspector(); draw();
+        return;
+      }
+      // empty curve area: drag the node itself (not a dead zone)
+      drag.mode = "node"; drag.node = n;
+      const wpc = s2w(sp);
+      drag.dx = wpc.x - n.x; drag.dy = wpc.y - n.y;
+      UI.inspector(); draw();
+      return;
+    }
     if (f.type === "combo") {
       UI.inspector(); draw(); openDropdown(wgt);
       return;
@@ -931,7 +992,22 @@ canvas.addEventListener("mousedown", e => {
 
 window.addEventListener("mousemove", e => {
   const st = APO.state;
-  if (!drag.mode) return;
+  if (!drag.mode) {
+    // hover feedback: grab cursor over a GraphicEQ point
+    const rect = canvas.getBoundingClientRect();
+    const sp = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    let cur = "";
+    const wgt = widgetAt(sp);
+    if (wgt && wgt.curve) {
+      const n = wgt.node, sc = n._eqFrozen || eqScale(n), r = eqCurveRect(n);
+      for (const pt of sc.pts) {
+        const a = w2s({ x: eqX(r, pt[0]), y: eqY(r, pt[1], sc) });
+        if (Math.hypot(sp.x - a.x, sp.y - a.y) <= 10) { cur = "grab"; break; }
+      }
+    }
+    if (canvas.style.cursor !== cur) canvas.style.cursor = cur;
+    return;
+  }
   const rect = canvas.getBoundingClientRect();
   const sp = { x: e.clientX - rect.left, y: e.clientY - rect.top };
 
@@ -961,6 +1037,24 @@ window.addEventListener("mousemove", e => {
     drag.node.y = Math.round(wp.y - drag.dy);
     draw(); return;
   }
+  if (drag.mode === "eqpoint") {
+    const wp = s2w(sp);
+    const d = drag.eq, n = d.node;
+    const pts = eqPoints(n);
+    if (pts[d.idx]) {
+      let f = eqFreqOf(d.r, wp.x);
+      // keep the point between its neighbours (no crossing)
+      const flo = d.idx > 0 ? pts[d.idx - 1][0] : EQ_F0;
+      const fhi = d.idx < pts.length - 1 ? pts[d.idx + 1][0] : EQ_F1;
+      f = Math.min(fhi, Math.max(flo, Math.min(EQ_F1, Math.max(EQ_F0, f))));
+      const g = Math.min(EQ_GMAX, Math.max(-EQ_GMAX, eqGainOf(d.r, wp.y, d.sc)));
+      pts[d.idx] = [eqSnapFreq(f), eqSnapGain(g)];
+      setEqPoints(n, pts);
+      draw(); scheduleAuto();
+      UI.analyzeLive();            // bottom plot follows the point live
+    }
+    return;
+  }
   if (drag.mode === "wire") {
     const wp = s2w(sp);
     const pin = pinAt(sp);
@@ -989,7 +1083,12 @@ window.addEventListener("mouseup", e => {
     }
     drag.wire = null; relayoutPins(); UI.inspector(); draw(); scheduleAuto();
   }
-  if (drag.mode === "widget") {
+  if (drag.mode === "widget" || drag.mode === "eqpoint") {
+    if (drag.mode === "eqpoint") {
+      // keep the dB scale frozen until the next grab (no jump on release)
+      drag.eq.node._eqFrozen = drag.eq.sc;
+      if (UI.autoAnalyze) UI.analyze();   // immediate final analysis
+    }
     relayoutPins(); UI.inspector(); draw(); scheduleAuto();
   }
   drag.mode = null;
@@ -1012,6 +1111,30 @@ canvas.addEventListener("dblclick", e => {
   const wgt = widgetAt(sp);
   if (wgt) {
     const f = wgt.field;
+    // GraphicEQ curve: double-click adds a point, on a dot — removes it
+    if (wgt.curve && f.key === "points") {
+      const n = wgt.node;
+      const sc = eqScale(n), r = eqCurveRect(n);
+      const pts = sc.pts;
+      let hit = -1;
+      pts.forEach((pt, i) => {
+        const a = w2s({ x: eqX(r, pt[0]), y: eqY(r, pt[1], sc) });
+        if (Math.hypot(sp.x - a.x, sp.y - a.y) <= 8) hit = i;
+      });
+      if (hit >= 0) {
+        if (pts.length > 1) pts.splice(hit, 1);
+      } else {
+        const wp = s2w(sp);
+        const fr = Math.min(EQ_F1, Math.max(EQ_F0, eqFreqOf(r, wp.x)));
+        const ga = Math.min(EQ_GMAX, Math.max(-EQ_GMAX, eqGainOf(r, wp.y, sc)));
+        pts.push([eqSnapFreq(fr), eqSnapGain(ga)]);
+        pts.sort((a, b) => a[0] - b[0]);
+      }
+      setEqPoints(n, pts);
+      delete n._eqFrozen;
+      relayoutPins(); UI.inspector(); draw(); scheduleAuto();
+      return;
+    }
     if (f.type === "float" || f.type === "int" || f.type === "text")
       openTextEditor(wgt, false);
     else if (f.type === "points" || f.type === "routing")

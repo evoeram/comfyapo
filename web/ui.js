@@ -31,13 +31,17 @@ const UI = window.UI = {
     // live Windows volume: initial sync + re-analyze when it changes
     await this.syncLiveVolume();
     setInterval(async () => {
-      if (document.hidden) return;
+      if (document.hidden || this._volInFlight) return;
       if (!APO.state.nodes.some(n => n.type === "LoudnessCorrection" &&
                                      n.params.liveVolume)) return;
-      const before = APO.liveDb;
-      const db = await this.syncLiveVolume();
-      if (db !== null && before !== null && db !== before && this.autoAnalyze)
-        this.analyze();
+      this._volInFlight = true;
+      try {
+        const before = APO.liveDb;
+        const db = await this.syncLiveVolume();
+        if (db !== null && before !== null && db !== before && this.autoAnalyze)
+          this.analyze();
+      } catch (e) { /* server down: just skip this tick */ }
+      finally { this._volInFlight = false; }
     }, 100);
   },
 
@@ -279,16 +283,44 @@ const UI = window.UI = {
   },
 
   async analyze() {
+    if (this._anlInFlight) return this._anlInFlight;
+    this._anlInFlight = this._analyze().finally(() => { this._anlInFlight = null; });
+    return this._anlInFlight;
+  },
+
+  async _analyze() {
     await this.syncLiveVolume();
-    const r = await fetch("/api/apo/analyze", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ graph: APO.api.serialize() }),
-    }).then(r => r.json());
+    let r;
+    try {
+      r = await fetch("/api/apo/analyze", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ graph: APO.api.serialize() }),
+      }).then(r => r.json());
+    } catch (e) {
+      this.status("server unreachable — is standalone.py running?", "err");
+      return;
+    }
     if (r.error) return this.status(r.error, "err");
     this.lastAnalysis = r;
     if (r.errors && r.errors.length) this.status(r.errors[0], "err");
     else this.status("analysis ok", "ok");
     this.drawPlot();
+  },
+
+  /* live update while an EQ point is being dragged (throttled) */
+  analyzeLive() {
+    if (!this.autoAnalyze || this._anlInFlight) return;
+    const now = performance.now();
+    if (this._liveAnlAt && now - this._liveAnlAt < 150) return;
+    this._liveAnlAt = now;
+    fetch("/api/apo/analyze", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ graph: APO.api.serialize() }),
+    }).then(r => r.json()).then(r => {
+      if (r.error || (r.errors && r.errors.length)) return;
+      this.lastAnalysis = r;
+      this.drawPlot();
+    }).catch(() => {});
   },
 
   onGraphChanged() {
