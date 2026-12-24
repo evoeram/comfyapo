@@ -1,24 +1,20 @@
 # ComfyAPO
 
-Node-редактор для **Equalizer APO** в стиле Sigma Studio, работающий внутри
-ComfyUI. Фронтенд написан с нуля (vanilla JS + Canvas, без litegraph),
-бекенд — custom node pack, который компилирует граф в `config.txt`
-Equalizer APO и считает АЧХ по каналам.
+Node-редактор для **Equalizer APO** в стиле Sigma Studio. Фронтенд написан
+с нуля (vanilla JS + Canvas, без litegraph), бекенд — aiohttp + numpy,
+компилирует граф в `config.txt` Equalizer APO и считает АЧХ по каналам.
 
 ## Запуск
 
-**Standalone (без torch и без ComfyUI):**
 ```
-python C:\dev\ComfyUI\custom_nodes\comfy-apo\standalone.py
+python C:\dev\comfyapo\standalone.py
 ```
 Редактор: **http://127.0.0.1:8189/comfyapo**
 
-**Внутри ComfyUI** (порт 8188):
-```
-cd C:\dev\ComfyUI
-python main.py --cpu
-```
-Редактор: **http://127.0.0.1:8188/comfyapo**
+Опционально можно использовать внутри ComfyUI: скопируйте папку в
+`custom_nodes/comfy-apo` — тогда редактор будет доступен на
+http://127.0.0.1:8188/comfyapo, а нода `ComfyAPO Config` позволит
+компилировать граф из workflow.
 
 ## Интерфейс
 
@@ -33,12 +29,17 @@ python main.py --cpu
 +--------------------------------------------------------------+
 ```
 
-- **Пины = каналы.** Провод соединяет конкретный канал выхода с каналом входа
-  (как в Sigma Studio). Цвет провода = цвет канала.
+- **Пины = каналы, маршрутизация живёт в проводах.** Провод соединяет
+  конкретный канал выхода с каналом входа (как в Sigma Studio).
+  Несколько проводов в один входной пин = сумма; провод в пин другого
+  канала = переназначение. Нужные `Copy:`-строки компилятор синтезирует
+  сам, при импорте существующий `Copy:` растворяется в проводах.
 - Фильтры — in-place: каналы, зашедшие во вход, появляются на выходе.
   Поле *Channels* ограничивает, к каким каналам применяется фильтр
   (строка `Channel:` в конфиге).
-- **Copy / Mixer** — маршрутизация и микширование: `L=L+R`, `LFE=0.5*L+0.5*R`.
+- **Настройки — на карточках** (в стиле ComfyUI): числа тянутся мышью,
+  комбо открывают список, текст редактируется инлайн. Канонический
+  порядок каналов: `L R C LFE SL SR RL RR BL BR …`.
 - **Device In** — строка `Device:` и набор каналов (Stereo … 7.1.4, Custom).
 - **Analyze** — АЧХ каждой цепочки до Device Out (biquad-математика 1:1 с
   `BiQuad.cpp` APO, Butterworth-каскады для Order, GraphicEQ-интерполяция).
@@ -73,8 +74,8 @@ python main.py --cpu
 ## Файлы
 
 ```
-custom_nodes/comfy-apo/
-  __init__.py     — роуты aiohttp (/comfyapo, /api/apo/*) + ComfyUI-нод
+comfyapo/
+  __init__.py     — опциональная интеграция с ComfyUI (роуты + нода)
   apo/filters.py  — определения фильтров (общие для фронта и бека)
   apo/biquad.py   — расчёт коэффициентов и АЧХ (по BiQuad.cpp APO)
   apo/graph.py    — валидация, топологическая сортировка

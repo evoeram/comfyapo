@@ -1,11 +1,11 @@
 """ComfyAPO — node-graph editor for Equalizer APO.
 
 Two launch modes:
-  1. Inside ComfyUI (this file is loaded as a custom node pack):
-     editor at http://127.0.0.1:8188/comfyapo
-  2. Standalone, without ComfyUI / torch:
-     python C:\\dev\\ComfyUI\\custom_nodes\\comfy-apo\\standalone.py
-     editor at http://127.0.0.1:8189/comfyapo
+  1. Standalone (default):
+      python C:\\dev\\comfyapo\\standalone.py
+      editor at http://127.0.0.1:8189/comfyapo
+  2. Inside ComfyUI (copy this folder to custom_nodes/comfy-apo):
+      editor at http://127.0.0.1:8188/comfyapo
 """
 
 from aiohttp import web
