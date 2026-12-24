@@ -533,6 +533,11 @@ function drawEqCurve(n, p, z) {
   const X = f => x0 + Math.log(Math.max(f, EQ_F0) / EQ_F0) / Math.log(EQ_F1 / EQ_F0) * ww;
   const Y = g => y0 + (1 - (g - sc.lo) / (sc.hi - sc.lo)) * hh;
 
+  // everything below is clipped to the panel: a point dragged beyond the
+  // frozen range must not paint outside the card
+  ctx.save();
+  roundRect(x0, y0, ww, hh, 3.5 * z); ctx.clip();
+
   // 0 dB reference
   ctx.strokeStyle = "rgba(255,255,255,0.14)";
   ctx.beginPath(); ctx.moveTo(x0 + 1, Y(0)); ctx.lineTo(x0 + ww - 1, Y(0)); ctx.stroke();
@@ -552,7 +557,7 @@ function drawEqCurve(n, p, z) {
   for (let i = 0; i < pts.length; i++) {
     const pt = pts[i];
     ctx.beginPath();
-    ctx.arc(X(pt[0]), Math.max(y0 + 2, Math.min(y0 + hh - 2, Y(pt[1]))),
+    ctx.arc(X(pt[0]), Y(pt[1]),
             (drag.mode === "eqpoint" && drag.eq.node === n && drag.eq.idx === i
              ? 3.6 : 2.4) * z, 0, 7);
     ctx.fillStyle = (drag.mode === "eqpoint" && drag.eq.node === n &&
@@ -560,6 +565,7 @@ function drawEqCurve(n, p, z) {
     ctx.fill();
     ctx.strokeStyle = "#12151a"; ctx.lineWidth = 1; ctx.stroke();
   }
+  ctx.restore();
 }
 
 function drawWidgets(n, p, z) {
@@ -1084,8 +1090,13 @@ window.addEventListener("mouseup", e => {
   }
   if (drag.mode === "widget" || drag.mode === "eqpoint") {
     if (drag.mode === "eqpoint") {
-      // keep the dB scale frozen until the next grab (no jump on release)
-      drag.eq.node._eqFrozen = drag.eq.sc;
+      // keep the dB scale frozen until the next grab (no jump on release),
+      // unless a point was dragged outside the range — then rescale to fit
+      const pts = eqPoints(drag.eq.node), s = drag.eq.sc;
+      if (pts.every(pt => pt[1] >= s.lo && pt[1] <= s.hi))
+        drag.eq.node._eqFrozen = { lo: s.lo, hi: s.hi };
+      else
+        delete drag.eq.node._eqFrozen;
       if (UI.autoAnalyze) UI.analyze();   // immediate final analysis
     }
     relayoutPins(); UI.inspector(); draw(); scheduleAuto();
