@@ -393,7 +393,14 @@ function drawNode(n) {
 
 function widgetValueText(f, v) {
   if (f.type === "float" || f.type === "int") return fnum(v);
+  if (f.type === "bool") return v ? "on" : "off";
   return String(v ?? "").replace(/\n+/g, " ⏎ ");
+}
+
+/* LoudnessCorrection: "volume" follows the live Windows master volume */
+function isLiveVolume(n, f) {
+  return n.type === "LoudnessCorrection" && f.key === "volume" &&
+         n.params.liveVolume;
 }
 
 function drawWidgets(n, p, z) {
@@ -432,8 +439,9 @@ function drawWidgets(n, p, z) {
     ctx.fillText(fitText(f.label, ww / z * 0.55), a.x + 6 * z, a.y + wh / 2 + 0.5);
 
     ctx.font = `${9.5 * z}px Consolas, monospace`;
-    ctx.fillStyle = "#e6ebf2";
-    const val = widgetValueText(f, v);
+    const live = isLiveVolume(n, f);
+    ctx.fillStyle = live ? "#7bc96f" : "#e6ebf2";
+    const val = live ? "⟳ " + widgetValueText(f, v) : widgetValueText(f, v);
     const arrowW = f.type === "combo" ? 11 * z : 0;
     ctx.textAlign = "right";
     ctx.fillText(fitText(val, ww / z - 12 - (arrowW / z)), a.x + ww - arrowW - 5 * z, a.y + wh / 2 + 0.5);
@@ -742,7 +750,18 @@ canvas.addEventListener("mousedown", e => {
       UI.inspector(); draw(); openDropdown(wgt);
       return;
     }
+    if (f.type === "bool") {
+      wgt.node.params[f.key] = !wgt.node.params[f.key];
+      relayoutPins(); UI.inspector(); draw(); scheduleAuto();
+      if (f.key === "liveVolume" && wgt.node.params[f.key] && UI.syncLiveVolume)
+        UI.syncLiveVolume();
+      return;
+    }
     if (f.type === "float" || f.type === "int") {
+      if (isLiveVolume(wgt.node, f)) { // live value: click = re-sync
+        if (UI.syncLiveVolume) UI.syncLiveVolume();
+        return;
+      }
       drag.mode = "widget";
       drag.wgt = { node: wgt.node, field: f, sx: e.clientX,
                    start: Number(wgt.node.params[f.key]) || 0,

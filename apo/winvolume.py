@@ -1,0 +1,91 @@
+"""Live Windows master volume via Core Audio (pure ctypes, no deps).
+
+Used by the LoudnessCorrection node: its shelf gains depend on the system
+volume, so the analysis volume follows the real Windows master volume.
+"""
+
+import ctypes
+import math
+from ctypes import POINTER, byref, c_float, c_int, c_ulong, c_ushort
+from ctypes import c_ubyte, c_void_p, HRESULT, WINFUNCTYPE
+
+
+class GUID(ctypes.Structure):
+    _fields_ = [("d1", c_ulong), ("d2", c_ushort), ("d3", c_ushort),
+                ("d4", c_ubyte * 8)]
+
+_CLSID_MMDeviceEnumerator = "{BCDE0395-E52F-467C-8E3D-C4579291692E}"
+_IID_IMMDeviceEnumerator = "{A95664D2-9614-4F35-A746-DE8DB63617E6}"
+_IID_IMMDevice = "{D666063F-1587-4E43-81F1-B948E807363F}"
+_IID_IAudioEndpointVolume = "{5CDF2C82-841E-4546-9722-0CF74078229A}"
+
+_QI = WINFUNCTYPE(HRESULT, c_void_p, POINTER(GUID), POINTER(c_void_p))
+_RELEASE = WINFUNCTYPE(HRESULT, c_void_p)
+_GET_DEFAULT = WINFUNCTYPE(HRESULT, c_void_p, c_int, c_int, POINTER(c_void_p))
+_ACTIVATE = WINFUNCTYPE(HRESULT, c_void_p, POINTER(GUID), c_ulong,
+                        c_void_p, POINTER(c_void_p))
+_GET_SCALAR = WINFUNCTYPE(HRESULT, c_void_p, POINTER(c_float), POINTER(GUID))
+
+
+def _guid(s):
+    g = GUID()
+    hr = ctypes.windll.ole32.CLSIDFromString(ctypes.c_wchar_p(s), byref(g))
+    if hr != 0:
+        raise OSError("CLSIDFromString: 0x%08x" % (hr & 0xFFFFFFFF))
+    return g
+
+
+def _method(obj, index, proto):
+    """Fetch a COM vtable slot as a callable with `this` as first arg."""
+    p = ctypes.cast(obj, POINTER(c_void_p))
+    vtbl = ctypes.cast(p[0], POINTER(c_void_p))
+    return proto(vtbl[index])
+
+
+def get_master_volume():
+    """(scalar 0..1, dB) of the default render endpoint; raises on failure."""
+    ole32 = ctypes.windll.ole32
+    ole32.CoInitializeEx(None, 0x2)  # COINIT_MULTITHREADED
+    enum_p = dev_p = vol_p = None
+    try:
+        enum_p = c_void_p()
+        hr = ole32.CoCreateInstance(byref(_guid(_CLSID_MMDeviceEnumerator)),
+                                    None, 23,  # CLSCTX_ALL
+                                    byref(_guid(_IID_IMMDeviceEnumerator)),
+                                    byref(enum_p))
+        if hr != 0:
+            raise OSError("CoCreateInstance: 0x%08x" % (hr & 0xFFFFFFFF))
+
+        dev_p = c_void_p()
+        # IMMDeviceEnumerator::GetDefaultAudioEndpoint (vtable slot 4)
+        hr = _method(enum_p, 4, _GET_DEFAULT)(enum_p, 0, 0,  # eRender, eConsole
+                                              byref(dev_p))
+        if hr != 0:
+            raise OSError("GetDefaultAudioEndpoint: 0x%08x" % (hr & 0xFFFFFFFF))
+
+        vol_p = c_void_p()
+        # IMMDevice::Activate (vtable slot 3)
+        hr = _method(dev_p, 3, _ACTIVATE)(dev_p,
+                                          byref(_guid(_IID_IAudioEndpointVolume)),
+                                          23, None, byref(vol_p))
+        if hr != 0:
+            raise OSError("IMMDevice::Activate: 0x%08x" % (hr & 0xFFFFFFFF))
+
+        scalar = c_float(0.0)
+        # IAudioEndpointVolume::GetMasterVolumeLevelScalar (vtable slot 9;
+        # see Windows SDK endpointvolume.h — slots 3+ start after IUnknown)
+        hr = _method(vol_p, 9, _GET_SCALAR)(vol_p, byref(scalar), None)
+        if hr != 0:
+            raise OSError("GetMasterVolumeLevelScalar: 0x%08x" % (hr & 0xFFFFFFFF))
+
+        s = float(scalar.value)
+        db = 20.0 * math.log10(s) if s > 0 else -100.0
+        return round(s, 4), round(max(db, -100.0), 1)
+    finally:
+        for obj in (vol_p, dev_p, enum_p):
+            if obj and obj.value:
+                try:
+                    _method(obj, 2, _RELEASE)(obj)
+                except Exception:
+                    pass
+        ole32.CoUninitialize()

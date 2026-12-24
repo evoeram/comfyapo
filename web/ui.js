@@ -27,6 +27,15 @@ const UI = window.UI = {
     APO.api.centerView();
     this.refreshGraphList();
     this.onGraphChanged();
+
+    // live Windows volume: initial sync + re-analyze when it changes
+    await this.syncLiveVolume();
+    setInterval(async () => {
+      const before = APO.liveDb;
+      const db = await this.syncLiveVolume();
+      if (db !== null && before !== null && db !== before && this.autoAnalyze)
+        this.analyze();
+    }, 3000);
   },
 
   status(msg, cls) {
@@ -267,6 +276,7 @@ const UI = window.UI = {
   },
 
   async analyze() {
+    await this.syncLiveVolume();
     const r = await fetch("/api/apo/analyze", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ graph: APO.api.serialize() }),
@@ -281,6 +291,26 @@ const UI = window.UI = {
   onGraphChanged() {
     localStorage.setItem("comfyapo.autosave", JSON.stringify(APO.api.serialize()));
     if (this.autoAnalyze) this.analyze();
+  },
+
+  /* LoudnessCorrection "volume for analysis" follows the live Windows
+     master volume when the node's "Volume from Windows" switch is on */
+  async syncLiveVolume() {
+    try {
+      const r = await fetch("/api/apo/volume").then(r => r.json());
+      if (!r.ok) return null;
+      APO.liveDb = r.db;
+      let changed = false;
+      APO.state.nodes.forEach(n => {
+        if (n.type === "LoudnessCorrection" && n.params.liveVolume &&
+            Number(n.params.volume) !== r.db) {
+          n.params.volume = r.db;
+          changed = true;
+        }
+      });
+      if (changed) { this.inspector(); draw(); }
+      return r.db;
+    } catch (e) { return null; }
   },
 
   /* ---------------- analysis plot ---------------- */

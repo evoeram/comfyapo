@@ -63,6 +63,17 @@ async def apo_css(request):
 
 # ---------------------------------------------------------------- info API
 
+@routes.get("/api/apo/volume")
+async def apo_volume(request):
+    """Live Windows master volume for the loudness analysis point."""
+    from .winvolume import get_master_volume
+    try:
+        scalar, db = get_master_volume()
+        return _json({"ok": True, "scalar": scalar, "db": db})
+    except Exception as e:
+        return _json({"ok": False, "db": 0.0, "scalar": 0.0, "error": str(e)})
+
+
 @routes.get("/api/apo/info")
 async def apo_info(request):
     return _json({
