@@ -481,12 +481,12 @@ function eqCurveRect(n) {
            w: NODE_W - 12, h: EQ_H - 8 };
 }
 
-function eqScale(n) {
+function eqRange(n) {
   const pts = eqPoints(n);
   let lo = -6, hi = 6;
   pts.forEach(pt => { if (pt[1] > hi) hi = pt[1]; if (pt[1] < lo) lo = pt[1]; });
   const pad = Math.max(2, (hi - lo) * 0.15);
-  return { pts, lo: lo - pad, hi: hi + pad };
+  return { lo: lo - pad, hi: hi + pad };
 }
 
 /* port of APO helpers/GainIterator.cpp: linear in dB, log-frequency,
@@ -526,12 +526,10 @@ function drawEqCurve(n, p, z) {
   ctx.strokeStyle = "rgba(0,0,0,0.45)"; ctx.lineWidth = 1;
   roundRect(x0, y0, ww, hh, 3.5 * z); ctx.stroke();
 
-  // while a point is being dragged, keep the scale frozen; after release
-  // keep it until the next grab so the curve does not jump under the cursor
-  const frozen = n._eqFrozen;
+  // frozen dB scale (from a previous drag) — points are always fresh
   const sc = (drag.mode === "eqpoint" && drag.eq.node === n) ? drag.eq.sc
-           : (frozen || eqScale(n));
-  const pts = sc.pts;
+           : (n._eqFrozen || eqRange(n));
+  const pts = eqPoints(n);
   const X = f => x0 + Math.log(Math.max(f, EQ_F0) / EQ_F0) / Math.log(EQ_F1 / EQ_F0) * ww;
   const Y = g => y0 + (1 - (g - sc.lo) / (sc.hi - sc.lo)) * hh;
 
@@ -920,11 +918,12 @@ canvas.addEventListener("mousedown", e => {
     // GraphicEQ curve: grab a point (or just select the node)
     if (wgt.curve && f.key === "points") {
       const n = wgt.node;
-      // continue with the frozen scale from the previous drag (no jump);
+      // continue with the frozen dB scale from the previous drag (no jump);
       // rescale only happens when points change from elsewhere
-      const sc = n._eqFrozen || eqScale(n), r = eqCurveRect(n);
+      const sc = n._eqFrozen || eqRange(n), r = eqCurveRect(n);
+      const pts = eqPoints(n);
       let hit = -1;
-      sc.pts.forEach((pt, i) => {
+      pts.forEach((pt, i) => {
         const a = w2s({ x: eqX(r, pt[0]), y: eqY(r, pt[1], sc) });
         if (Math.hypot(sp.x - a.x, sp.y - a.y) <= 10) hit = i;
       });
@@ -999,8 +998,8 @@ window.addEventListener("mousemove", e => {
     let cur = "";
     const wgt = widgetAt(sp);
     if (wgt && wgt.curve) {
-      const n = wgt.node, sc = n._eqFrozen || eqScale(n), r = eqCurveRect(n);
-      for (const pt of sc.pts) {
+      const n = wgt.node, sc = n._eqFrozen || eqRange(n), r = eqCurveRect(n);
+      for (const pt of eqPoints(n)) {
         const a = w2s({ x: eqX(r, pt[0]), y: eqY(r, pt[1], sc) });
         if (Math.hypot(sp.x - a.x, sp.y - a.y) <= 10) { cur = "grab"; break; }
       }
@@ -1113,9 +1112,10 @@ canvas.addEventListener("dblclick", e => {
     const f = wgt.field;
     // GraphicEQ curve: double-click adds a point, on a dot — removes it
     if (wgt.curve && f.key === "points") {
+      // dblclick on a dot removes it, on empty space adds a point
       const n = wgt.node;
-      const sc = eqScale(n), r = eqCurveRect(n);
-      const pts = sc.pts;
+      const sc = n._eqFrozen || eqRange(n), r = eqCurveRect(n);
+      const pts = eqPoints(n);
       let hit = -1;
       pts.forEach((pt, i) => {
         const a = w2s({ x: eqX(r, pt[0]), y: eqY(r, pt[1], sc) });
