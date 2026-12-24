@@ -1,0 +1,199 @@
+{
+ "nodes": [
+  {
+   "id": "n1",
+   "type": "DeviceIn",
+   "name": "Device In",
+   "x": 60,
+   "y": 80,
+   "params": {
+    "device": "All",
+    "preset": "Stereo",
+    "channels": "L R"
+   },
+   "ghostPins": false,
+   "inPins": [],
+   "outPins": [
+    "L",
+    "R"
+   ],
+   "activeChans": []
+  },
+  {
+   "id": "n2",
+   "type": "Preamp",
+   "name": "Preamp",
+   "x": 320,
+   "y": 60,
+   "params": {
+    "gain": -3
+   },
+   "ghostPins": false,
+   "inPins": [
+    "L",
+    "R"
+   ],
+   "outPins": [
+    "L",
+    "R"
+   ],
+   "activeChans": [
+    "L",
+    "R"
+   ]
+  },
+  {
+   "id": "n3",
+   "type": "Peaking",
+   "name": "Bass lift",
+   "x": 560,
+   "y": 40,
+   "params": {
+    "freq": 150,
+    "gain": 3.5,
+    "q": 1.1,
+    "channels": ""
+   },
+   "ghostPins": false,
+   "inPins": [
+    "L",
+    "R"
+   ],
+   "outPins": [
+    "L",
+    "R"
+   ],
+   "activeChans": [
+    "L",
+    "R"
+   ]
+  },
+  {
+   "id": "n4",
+   "type": "HighPass",
+   "name": "Sub cut",
+   "x": 560,
+   "y": 170,
+   "params": {
+    "freq": 30,
+    "order": 4,
+    "q": 0.7071,
+    "channels": "L R"
+   },
+   "ghostPins": false,
+   "inPins": [
+    "L",
+    "R"
+   ],
+   "outPins": [
+    "L",
+    "R"
+   ],
+   "activeChans": [
+    "L",
+    "R"
+   ]
+  },
+  {
+   "id": "n5",
+   "type": "DeviceOut",
+   "name": "Device Out",
+   "x": 840,
+   "y": 110,
+   "params": {},
+   "ghostPins": false,
+   "inPins": [
+    "L",
+    "R"
+   ],
+   "outPins": []
+  }
+ ],
+ "links": [
+  {
+   "from": {
+    "node": "n1",
+    "ch": "L"
+   },
+   "to": {
+    "node": "n2",
+    "ch": "L"
+   }
+  },
+  {
+   "from": {
+    "node": "n1",
+    "ch": "R"
+   },
+   "to": {
+    "node": "n2",
+    "ch": "R"
+   }
+  },
+  {
+   "from": {
+    "node": "n2",
+    "ch": "L"
+   },
+   "to": {
+    "node": "n3",
+    "ch": "L"
+   }
+  },
+  {
+   "from": {
+    "node": "n2",
+    "ch": "R"
+   },
+   "to": {
+    "node": "n3",
+    "ch": "R"
+   }
+  },
+  {
+   "from": {
+    "node": "n3",
+    "ch": "L"
+   },
+   "to": {
+    "node": "n4",
+    "ch": "L"
+   }
+  },
+  {
+   "from": {
+    "node": "n3",
+    "ch": "R"
+   },
+   "to": {
+    "node": "n4",
+    "ch": "R"
+   }
+  },
+  {
+   "from": {
+    "node": "n4",
+    "ch": "L"
+   },
+   "to": {
+    "node": "n5",
+    "ch": "L"
+   }
+  },
+  {
+   "from": {
+    "node": "n4",
+    "ch": "R"
+   },
+   "to": {
+    "node": "n5",
+    "ch": "R"
+   }
+  }
+ ],
+ "view": {
+  "z": 0.7866666666666666,
+  "x": -15.733333333333292,
+  "y": 155.35333333333335
+ }
+}

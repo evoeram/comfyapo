@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>ComfyAPO — node editor for Equalizer APO</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23e8a13c'/%3E%3Ctext x='8' y='12' font-size='10' font-weight='bold' text-anchor='middle' fill='%231b1e23'%3EA%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/comfyapo/apo.css">
+</head>
+<body>
+<div id="app">
+  <header id="toolbar">
+    <div class="brand">Comfy<b>APO</b><span class="sub">Equalizer APO node editor</span></div>
+    <div class="tb-group">
+      <button id="tb-new" title="Новый граф">New</button>
+      <select id="tb-graphs" title="Открыть граф"></select>
+      <button id="tb-open">Open</button>
+      <button id="tb-delete" title="Удалить граф на сервере">Del</button>
+      <input id="tb-name" placeholder="graph name" spellcheck="false">
+      <button id="tb-save" class="accent">Save</button>
+    </div>
+    <div class="tb-group">
+      <button id="tb-compile">config.txt</button>
+      <button id="tb-import" title="Прочитать config.txt в граф">Import ◀</button>
+      <button id="tb-install" class="danger" title="Записать конфиг в Equalizer APO">Install ▶</button>
+      <input id="tb-target" spellcheck="false" title="Путь установки конфига">
+    </div>
+    <div class="tb-group">
+      <button id="tb-analyze" class="accent">Analyze</button>
+      <label class="chk"><input type="checkbox" id="tb-autoanalyze" checked> auto</label>
+    </div>
+    <div class="spacer"></div>
+    <div id="tb-status">ready</div>
+  </header>
+
+  <div id="main">
+    <aside id="palette"></aside>
+    <div id="canvas-wrap">
+      <canvas id="graph"></canvas>
+      <div id="canvas-hint">drag от пина — соединить · Space/средняя кнопка — панорама · колесо — зум · Del — удалить</div>
+    </div>
+    <aside id="inspector"><div class="insp-empty">Выберите узел</div></aside>
+  </div>
+
+  <section id="analysis">
+    <div class="an-head">
+      <span>Frequency response</span>
+      <div class="an-legend" id="an-legend"></div>
+    </div>
+    <canvas id="an-plot"></canvas>
+  </section>
+
+  <div id="modal-back" hidden>
+    <div id="modal">
+      <div class="modal-head"><span id="modal-title"></span><button id="modal-close">✕</button></div>
+      <pre id="modal-body"></pre>
+      <div class="modal-foot" id="modal-foot"></div>
+    </div>
+  </div>
+</div>
+<script src="/comfyapo/app.js"></script>
+<script src="/comfyapo/ui.js"></script>
+</body>
+</html>
